@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Замер резервуаров</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a0e14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="АЗС Замер">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Source+Code+Pro:wght@400;600&display=swap');
+:root{--bg:#0a0e14;--panel:#111720;--border:#1e2d3d;--a92:#f5a623;--a95:#4fc3f7;--adz:#66bb6a;--text:#e0e8f0;--muted:#4a6380;--danger:#ef5350;--ok:#66bb6a;}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{background:var(--bg);color:var(--text);font-family:'Source Code Pro',monospace;min-height:100vh;padding-bottom:80px;}
+header{background:var(--panel);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.hdr-left{display:flex;flex-direction:column;gap:2px;}
+.hdr-station{font-family:'Oswald',sans-serif;font-size:16px;font-weight:700;letter-spacing:2px;}
+.hdr-sub{font-size:10px;color:var(--muted);letter-spacing:1px;}
+.hdr-right{font-size:11px;color:var(--muted);text-align:right;line-height:1.5;}
+.page{display:none;padding:14px;}
+.page.active{display:block;}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:var(--panel);border-top:1px solid var(--border);display:flex;z-index:100;}
+.nav-btn{flex:1;padding:10px 2px 8px;border:none;background:transparent;color:var(--muted);font-family:'Oswald',sans-serif;font-size:9px;letter-spacing:1px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;transition:color 0.2s;}
+.nav-btn .ic{font-size:18px;}
+.nav-btn.active{color:var(--text);}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px;}
+.card-title{font-family:'Oswald',sans-serif;font-size:11px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;}
+.irow{display:flex;align-items:center;gap:8px;margin-bottom:9px;}
+.ilbl{font-size:11px;color:var(--muted);width:90px;flex-shrink:0;}
+input[type=number],input[type=text]{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'Source Code Pro',monospace;font-size:15px;padding:9px 10px;outline:none;width:100%;}
+input:focus{border-color:var(--a92);}
+select{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'Source Code Pro',monospace;font-size:14px;padding:9px 10px;outline:none;width:100%;}
+.unit{font-size:11px;color:var(--muted);width:22px;flex-shrink:0;}
+.btn-pri{width:100%;padding:13px;border:none;border-radius:8px;font-family:'Oswald',sans-serif;font-size:15px;font-weight:600;letter-spacing:2px;cursor:pointer;margin-top:4px;}
+.btn-sm{padding:6px 11px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--muted);font-size:11px;cursor:pointer;font-family:'Source Code Pro',monospace;}
+.btn-sm.ok{border-color:var(--ok);color:var(--ok);}
+.btn-sm.red{border-color:var(--danger);color:var(--danger);}
+.btn-full{width:100%;padding:13px;background:transparent;border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'Oswald',sans-serif;font-size:14px;letter-spacing:2px;cursor:pointer;margin-bottom:8px;}
+/* RES BUTTONS */
+.res-grid-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px;}
+.res-btn{padding:10px 6px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--muted);font-family:'Oswald',sans-serif;font-size:12px;cursor:pointer;transition:all 0.2s;text-align:center;line-height:1.3;}
+.res-btn.act-92{border-color:var(--a92);color:var(--a92);background:rgba(245,166,35,.08);}
+.res-btn.act-95{border-color:var(--a95);color:var(--a95);background:rgba(79,195,247,.08);}
+.res-btn.act-dz{border-color:var(--adz);color:var(--adz);background:rgba(102,187,106,.08);}
+.fuel-tabs{display:flex;gap:4px;margin-bottom:12px;background:var(--panel);border-radius:10px;padding:4px;}
+.fuel-tab{flex:1;padding:9px 4px;border:none;border-radius:7px;background:transparent;color:var(--muted);font-family:'Oswald',sans-serif;font-size:13px;letter-spacing:1px;cursor:pointer;transition:all 0.2s;}
+.fuel-tab.active.t92{background:var(--a92);color:#000;}
+.fuel-tab.active.t95{background:var(--a95);color:#000;}
+.fuel-tab.active.tdz{background:var(--adz);color:#000;}
+.res-sel{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;}
+.res-btn{flex:1;min-width:80px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--muted);font-family:'Oswald',sans-serif;font-size:13px;cursor:pointer;transition:all 0.2s;text-align:center;}
+.res-btn.act-92{border-color:var(--a92);color:var(--a92);background:rgba(245,166,35,.08);}
+.res-btn.act-95{border-color:var(--a95);color:var(--a95);background:rgba(79,195,247,.08);}
+.res-btn.act-dz{border-color:var(--adz);color:var(--adz);background:rgba(102,187,106,.08);}
+/* RESULT */
+.res-card{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px;display:none;animation:fi .3s ease;}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.res-card.show{display:block;}
+.res-main{text-align:center;margin-bottom:12px;}
+.res-lbl{font-size:10px;letter-spacing:2px;color:var(--muted);margin-bottom:4px;}
+.res-big{font-family:'Oswald',sans-serif;font-size:50px;font-weight:700;line-height:1;}
+.res-unit{font-size:15px;color:var(--muted);}
+.res-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid var(--border);padding-top:10px;}
+.ri{background:var(--panel);border-radius:8px;padding:8px 10px;}
+.ri.full{grid-column:1/-1;}
+.ri.dead{background:rgba(239,83,80,.08);border:1px solid rgba(239,83,80,.2);}
+.ri-lbl{font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:2px;}
+.ri-val{font-size:14px;font-weight:600;}
+.ri.dead .ri-val{color:var(--danger);}
+/* TABLE EDITOR */
+.trow{display:flex;gap:5px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);}
+.trow:last-child{border-bottom:none;}
+.trow input{flex:1;padding:7px 8px;font-size:12px;}
+.del-btn{width:28px;height:28px;border:1px solid var(--danger);border-radius:5px;background:transparent;color:var(--danger);font-size:14px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+.th{display:flex;gap:5px;padding:0 0 7px;border-bottom:2px solid var(--border);margin-bottom:3px;}
+.thc{flex:1;font-size:9px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;}
+/* HIST */
+.hist-item{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px;}
+.hist-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
+.hist-res{font-family:'Oswald',sans-serif;font-size:14px;}
+.hist-meta{font-size:10px;color:var(--muted);text-align:right;}
+.hgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;}
+.hgi{background:var(--bg);border-radius:6px;padding:6px 7px;}
+.hgi-l{font-size:9px;color:var(--muted);letter-spacing:1px;}
+.hgi-v{font-size:12px;font-weight:600;}
+.cons-badge{display:inline-flex;align-items:center;gap:4px;background:rgba(239,83,80,.1);border:1px solid rgba(239,83,80,.3);border-radius:20px;padding:3px 10px;font-size:11px;color:var(--danger);margin-top:7px;}
+.arr-badge{display:inline-flex;align-items:center;gap:4px;background:rgba(102,187,106,.1);border:1px solid rgba(102,187,106,.3);border-radius:20px;padding:3px 10px;font-size:11px;color:var(--ok);margin-top:4px;}
+/* STATS */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.stat-c{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;}
+.stat-l{font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:4px;}
+.stat-v{font-family:'Oswald',sans-serif;font-size:22px;font-weight:700;}
+.c92{color:var(--a92);}.c95{color:var(--a95);}.cdz{color:var(--adz);}
+.sec-title{font-family:'Oswald',sans-serif;font-size:11px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin:14px 0 8px;}
+.period-btns{display:flex;gap:5px;margin-bottom:12px;}
+.empty{text-align:center;color:var(--muted);font-size:12px;padding:24px 0;}
+.toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);background:var(--ok);color:#000;padding:9px 18px;border-radius:20px;font-family:'Oswald',sans-serif;font-size:12px;letter-spacing:1px;z-index:999;display:none;white-space:nowrap;}
+/* Настройка резервуара */
+.res-cfg-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;}
+.res-cfg-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.res-num-badge{font-family:'Oswald',sans-serif;font-size:18px;font-weight:700;}
+.arrive-block{background:rgba(102,187,106,.05);border:1px solid rgba(102,187,106,.2);border-radius:10px;padding:12px;margin-bottom:10px;}
+.arrive-title{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
+.arrive-title input{background:transparent;border:none;border-bottom:1px solid rgba(102,187,106,.4);border-radius:0;color:var(--ok);font-family:'Oswald',sans-serif;font-size:11px;letter-spacing:2px;padding:2px 4px;width:auto;flex:1;}
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;display:none;align-items:flex-end;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--panel);border-radius:16px 16px 0 0;padding:16px;width:100%;max-height:90vh;overflow-y:auto;}
+.modal-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+.modal-title{font-family:'Oswald',sans-serif;font-size:14px;letter-spacing:2px;}
+.modal-close{background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;padding:0 4px;}
+.gen-row{display:flex;gap:8px;align-items:center;background:var(--bg);border-radius:8px;padding:10px;margin-bottom:12px;}
+.modal-trow{display:flex;gap:5px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);}
+.modal-trow:last-child{border-bottom:none;}
+.modal-trow input{flex:1;padding:7px 8px;font-size:13px;}
+.modal-trow .cm-val{flex:0.6;font-size:13px;color:var(--muted);padding:8px;background:var(--bg);border-radius:6px;border:1px solid var(--border);text-align:center;}
+.unfilled{border-color:var(--danger)!important;}
+</style>
+</head>
+<body>
+<header>
+  <div class="hdr-left">
+    <div class="hdr-station" id="hdr-station">АЗС №----</div>
+    <div class="hdr-sub" id="hdr-worker">Оператор не указан</div>
+  </div>
+  <div class="hdr-right" id="hdr-date"></div>
+</header>
+<div class="toast" id="toast"></div>
+
+<!-- ЗАМЕР -->
+<div id="page-calc" class="page active">
+  <div class="fuel-tabs" id="fuel-tabs-calc"></div>
+  <div class="res-sel" id="res-buttons"></div>
+  <div id="calc-form" style="display:none">
+    <div class="card">
+      <div class="card-title" id="calc-title">📏 ЛИНЕЙКА</div>
+      <div class="irow">
+        <div class="ilbl">Показание</div>
+        <input type="number" id="i-ruler" placeholder="80.5" min="0" step="0.1">
+        <div class="unit">см</div>
+      </div>
+      <button class="btn-pri" id="calc-btn" onclick="doCalc()">РАССЧИТАТЬ</button>
+    </div>
+    <div id="result-block" class="res-card">
+      <div class="res-main">
+        <div class="res-lbl">ИТОГО В РЕЗЕРВУАРЕ</div>
+        <div class="res-big" id="rv">0<span class="res-unit"> л</span></div>
+      </div>
+      <div class="res-grid">
+        <div class="ri"><div class="ri-lbl">ПО ТАБЛИЦЕ</div><div class="ri-val" id="rb-base">—</div></div>
+        <div class="ri"><div class="ri-lbl">ДРОБНАЯ ЧАСТЬ</div><div class="ri-val" id="rb-frac">—</div></div>
+        <div class="ri dead full"><div class="ri-lbl">⚠ МЁРТВЫЙ ОСТАТОК</div><div class="ri-val" id="rb-dead">—</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ПРИХОД -->
+<div id="page-arrive" class="page">
+  <div class="sec-title">🚛 ПРИХОД ТОПЛИВА</div>
+  <div class="card">
+    <div class="card-title">ДАННЫЕ МАШИНЫ</div>
+    <div class="irow"><div class="ilbl">Водитель</div><input type="text" id="arr-driver" placeholder="ФИО водителя"></div>
+    <div class="irow"><div class="ilbl">Марка авто</div><input type="text" id="arr-car" placeholder="МАЗ, КАМАЗ..."></div>
+    <div class="irow"><div class="ilbl">Гос. номер</div><input type="text" id="arr-plate" placeholder="А 123 БВ 777"></div>
+    <div class="irow"><div class="ilbl">Дата/время</div><input type="text" id="arr-dt"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">СЕКЦИИ <button class="btn-sm ok" onclick="addSection()">+ СЕКЦИЯ</button></div>
+    <div id="sections-list"></div>
+  </div>
+  <button class="btn-full" onclick="saveArrival()">💾 СОХРАНИТЬ ПРИХОД</button>
+  <div class="sec-title" style="margin-top:16px">ИСТОРИЯ ПРИХОДОВ</div>
+  <div id="arrivals-list"></div>
+</div>
+
+<!-- ИСТОРИЯ -->
+<div id="page-history" class="page">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <div class="sec-title" style="margin:0">📋 ИСТОРИЯ ЗАМЕРОВ</div>
+    <div style="display:flex;gap:5px">
+      <button class="btn-sm ok" onclick="exportPDF()">PDF</button>
+      <button class="btn-sm red" onclick="clearHistory()">Очистить</button>
+    </div>
+  </div>
+  <div id="hist-list"></div>
+</div>
+
+<!-- РАСХОД -->
+<div id="page-stats" class="page">
+  <div class="sec-title">📊 РАСХОД</div>
+  <div class="period-btns">
+    <button class="btn-sm" id="pd" onclick="setPeriod('day',this)">ДЕНЬ</button>
+    <button class="btn-sm" id="pw" onclick="setPeriod('week',this)">НЕДЕЛЯ</button>
+    <button class="btn-sm" id="pm" onclick="setPeriod('month',this)">МЕСЯЦ</button>
+  </div>
+  <div id="stats-body"></div>
+</div>
+
+<!-- НАСТРОЙКИ -->
+<div id="page-settings" class="page">
+  <div class="sec-title">🏪 ПРОФИЛЬ АЗС</div>
+  <div class="card">
+    <div class="irow"><div class="ilbl">Номер АЗС</div><input type="text" id="cfg-station" placeholder="4008" oninput="updateProfile()"></div>
+    <div class="irow"><div class="ilbl">Оператор</div><input type="text" id="cfg-worker" placeholder="Бурханов Т.С." oninput="updateProfile()"></div>
+  </div>
+
+  <div class="sec-title" style="display:flex;justify-content:space-between;align-items:center">
+    <span>⚙️ РЕЗЕРВУАРЫ</span>
+    <button class="btn-sm ok" onclick="addReservoir()">+ ДОБАВИТЬ</button>
+  </div>
+  <div id="res-settings-list"></div>
+</div>
+
+<!-- MODAL TABLE EDITOR -->
+<div class="modal-overlay" id="tbl-modal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div class="modal-title" id="modal-title">ТАБЛИЦА</div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="gen-row">
+      <div class="ilbl" style="width:auto;flex:1;font-size:11px;color:var(--muted)">Авто: от 0 до</div>
+      <input type="number" id="gen-max" placeholder="200" min="1" max="500" style="flex:1;padding:8px;font-size:14px;">
+      <div class="unit">см</div>
+      <button class="btn-sm ok" onclick="autoGenRows()">СОЗДАТЬ</button>
+    </div>
+    <div class="th">
+      <div class="thc" style="flex:0.6">СМ</div>
+      <div class="thc">ОБЪЁМ (л)</div>
+      <div class="thc">КОЭФ.</div>
+      <div style="width:28px"></div>
+    </div>
+    <div id="modal-rows"></div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn-sm ok" style="flex:1;padding:11px" onclick="addModalRow()">+ СТРОКУ</button>
+      <button class="btn-pri" id="modal-save-btn" style="flex:2;margin-top:0" onclick="saveModal()">СОХРАНИТЬ</button>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-nav">
+  <button class="nav-btn active" onclick="showPage('calc',this)"><span class="ic">⛽</span>ЗАМЕР</button>
+  <button class="nav-btn" onclick="showPage('arrive',this)"><span class="ic">🚛</span>ПРИХОД</button>
+  <button class="nav-btn" onclick="showPage('history',this)"><span class="ic">📋</span>ИСТОРИЯ</button>
+  <button class="nav-btn" onclick="showPage('stats',this)"><span class="ic">📊</span>РАСХОД</button>
+  <button class="nav-btn" onclick="showPage('settings',this)"><span class="ic">⚙️</span>НАСТРОЙКИ</button>
+</div>
+
+<script>
+// ===== STATE =====
+let curRes = null;
+let curPeriod = 'day';
+let cfg = { station:'', worker:'' };
+
+// Резервуары — массив, каждый с уникальным id
+let reservoirs = [
+  {id:1, name:'Рез. №1', fuel:'92', deadStock:200, coef:7.6, table:[]},
+  {id:2, name:'Рез. №2', fuel:'92', deadStock:200, coef:7.6, table:[]},
+  {id:3, name:'Рез. №3', fuel:'95', deadStock:200, coef:7.6, table:[]},
+  {id:4, name:'Рез. №4', fuel:'95', deadStock:200, coef:7.6, table:[]},
+  {id:5, name:'Рез. №5', fuel:'dz', deadStock:200, coef:7.6, table:[]},
+  {id:6, name:'Рез. №6', fuel:'dz', deadStock:200, coef:7.6, table:[]},
+];
+
+let history=[], arrivals=[];
+let sections=[{fuel:'92',vol:'',res:''}];
+
+const FNAMES={'92':'АИ-92','95':'АИ-95',dz:'ДТ'};
+const FCLASS={'92':'92','95':'95',dz:'dz'};
+const FCOL={'92':'var(--a92)','95':'var(--a95)',dz:'var(--adz)'};
+
+// ===== INIT =====
+function init(){
+  try{
+    const c=localStorage.getItem('fc_cfg4'); if(c) cfg=JSON.parse(c);
+    const r=localStorage.getItem('fc_res4'); if(r) reservoirs=JSON.parse(r);
+    const h=localStorage.getItem('fc_hist4'); if(h) history=JSON.parse(h);
+    const a=localStorage.getItem('fc_arr4'); if(a) arrivals=JSON.parse(a);
+  }catch(e){}
+
+  const now=new Date();
+  document.getElementById('hdr-date').textContent=
+    now.toLocaleDateString('ru',{day:'numeric',month:'short',year:'numeric'})+'\n'+
+    now.toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});
+
+  if(cfg.station) document.getElementById('hdr-station').textContent='АЗС №'+cfg.station;
+  if(cfg.worker) document.getElementById('hdr-worker').textContent=cfg.worker;
+  if(cfg.station) document.getElementById('cfg-station').value=cfg.station;
+  if(cfg.worker) document.getElementById('cfg-worker').value=cfg.worker;
+
+  document.getElementById('arr-dt').value=
+    now.toLocaleDateString('ru')+' '+now.toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});
+
+  renderResButtons();
+  renderResSettings();
+  renderSections();
+  renderArrivals();
+  renderHistory();
+  renderStats();
+  setPeriod('day', document.getElementById('pd'));
+}
+
+function save(){
+  localStorage.setItem('fc_cfg4', JSON.stringify(cfg));
+  localStorage.setItem('fc_res4', JSON.stringify(reservoirs));
+  localStorage.setItem('fc_hist4', JSON.stringify(history));
+  localStorage.setItem('fc_arr4', JSON.stringify(arrivals));
+}
+
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.style.display='block';
+  setTimeout(()=>t.style.display='none',2200);
+}
+
+// ===== NAVIGATION =====
+function showPage(p,btn){
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(x=>x.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  btn.classList.add('active');
+  if(p==='history') renderHistory();
+  if(p==='stats') renderStats();
+  if(p==='settings') renderResSettings();
+  if(p==='arrive'){renderSections();renderArrivals();}
+  if(p==='calc') renderResButtons();
+}
+
+// ===== PROFILE =====
+function updateProfile(){
+  cfg.station=document.getElementById('cfg-station').value;
+  cfg.worker=document.getElementById('cfg-worker').value;
+  document.getElementById('hdr-station').textContent=cfg.station?'АЗС №'+cfg.station:'АЗС №----';
+  document.getElementById('hdr-worker').textContent=cfg.worker||'Оператор не указан';
+  save();
+}
+
+// ===== RESERVOIR BUTTONS (tabbed) =====
+let curFuelTab = '92';
+
+function renderResButtons(){
+  const fuelTypes = [...new Set(reservoirs.map(r=>r.fuel))];
+  // Если текущей вкладки нет — берём первую
+  if(!fuelTypes.includes(curFuelTab)) curFuelTab = fuelTypes[0]||'92';
+
+  // Вкладки
+  const tabsEl = document.getElementById('fuel-tabs-calc');
+  if(fuelTypes.length > 1){
+    tabsEl.style.display='flex';
+    tabsEl.innerHTML = fuelTypes.map(f=>`
+      <button class="fuel-tab t${f==='dz'?'dz':f} ${curFuelTab===f?'active':''}" onclick="selFuelTab('${f}')">${FNAMES[f]}</button>`).join('');
+  } else {
+    tabsEl.style.display='none';
+    if(fuelTypes.length) curFuelTab=fuelTypes[0];
+  }
+
+  // Кнопки резервуаров текущей вкладки
+  const filtered = reservoirs.filter(r=>r.fuel===curFuelTab);
+  const btnsEl = document.getElementById('res-buttons');
+  if(!filtered.length){
+    btnsEl.innerHTML='<div class="empty">Нет резервуаров этого типа</div>';
+    return;
+  }
+  btnsEl.innerHTML = filtered.map(r=>`
+    <button class="res-btn ${curRes===r.id?'act-'+r.fuel:''}" onclick="selectRes(${r.id})">${r.name}</button>`).join('');
+}
+
+function selFuelTab(fuel){
+  curFuelTab=fuel;
+  curRes=null;
+  document.getElementById('calc-form').style.display='none';
+  renderResButtons();
+}
+
+function selectRes(id){
+  curRes=id;
+  renderResButtons();
+  document.getElementById('calc-form').style.display='block';
+  document.getElementById('result-block').classList.remove('show');
+  document.getElementById('i-ruler').value='';
+  const res=reservoirs.find(r=>r.id===id);
+  document.getElementById('calc-title').textContent='📏 '+res.name+' · '+FNAMES[res.fuel];
+  const btn=document.getElementById('calc-btn');
+  btn.style.background=FCOL[res.fuel];
+  btn.style.color='#000';
+  document.getElementById('i-ruler').focus();
+}
+
+// ===== CALCULATE =====
+function doCalc(){
+  if(!curRes){alert('Выберите резервуар!');return;}
+  const raw=parseFloat(document.getElementById('i-ruler').value);
+  if(isNaN(raw)){alert('Введите показание линейки!');return;}
+  const whole=Math.floor(raw);
+  const frac=parseFloat((raw-whole).toFixed(2));
+  const res=reservoirs.find(r=>r.id===curRes);
+  const row=res.table.find(r=>parseFloat(r.cm)===whole);
+  if(!row){alert('Значение '+whole+' см не найдено в таблице резервуара "'+res.name+'".\nДобавьте его в Настройках → Резервуары.');return;}
+  const baseVol=parseFloat(row.vol);
+  const coef=parseFloat(row.coef)||res.coef;
+  const fracVol=frac*10*coef;
+  const total=Math.round(baseVol+fracVol);
+  const dead=res.deadStock;
+
+  document.getElementById('rv').innerHTML=total+'<span class="res-unit"> л</span>';
+  document.getElementById('rv').style.color=FCOL[res.fuel];
+  document.getElementById('rb-base').textContent=baseVol+' л';
+  document.getElementById('rb-frac').textContent=frac>0?'+'+Math.round(fracVol)+' л':'0 л';
+  document.getElementById('rb-dead').textContent=dead+' л';
+  document.getElementById('result-block').classList.add('show');
+
+  history.unshift({
+    id:Date.now(),
+    date:new Date().toLocaleDateString('ru'),
+    time:new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'}),
+    resId:res.id, resName:res.name, fuel:res.fuel,
+    ruler:raw, baseVol, fracVol:Math.round(fracVol), total, dead,
+    worker:cfg.worker, station:cfg.station
+  });
+  if(history.length>300) history.pop();
+  save();
+  toast('✅ Замер сохранён');
+}
+
+// ===== ARRIVALS =====
+function addSection(){ sections.push({fuel:'92',vol:'',res:''}); renderSections(); }
+function delSection(i){ sections.splice(i,1); renderSections(); }
+
+function renderSections(){
+  document.getElementById('sections-list').innerHTML=sections.map((s,i)=>`
+    <div class="arrive-block">
+      <div class="arrive-title">
+        <input type="text" value="${s.label||'Секция '+(i+1)}" onchange="sections[${i}].label=this.value" style="color:var(--ok);font-family:Oswald,sans-serif;font-size:11px;letter-spacing:2px;">
+        ${i>0?`<button class="btn-sm red" style="padding:3px 8px" onclick="delSection(${i})">×</button>`:''}
+      </div>
+      <div class="irow"><div class="ilbl">Топливо</div>
+        <select onchange="sections[${i}].fuel=this.value">
+          <option value="92" ${s.fuel==='92'?'selected':''}>АИ-92</option>
+          <option value="95" ${s.fuel==='95'?'selected':''}>АИ-95</option>
+          <option value="dz" ${s.fuel==='dz'?'selected':''}>ДТ</option>
+        </select></div>
+      <div class="irow"><div class="ilbl">Объём (л)</div>
+        <input type="number" value="${s.vol||''}" placeholder="5000" onchange="sections[${i}].vol=this.value">
+        <div class="unit">л</div></div>
+      <div class="irow"><div class="ilbl">Температура</div>
+        <input type="number" value="${s.temp||''}" placeholder="+15" step="0.1" onchange="sections[${i}].temp=this.value">
+        <div class="unit">°C</div></div>
+      <div class="irow"><div class="ilbl">Плотность</div>
+        <input type="number" value="${s.density||''}" placeholder="0.740" step="0.001" min="0" onchange="sections[${i}].density=this.value">
+        <div class="unit">кг/л</div></div>
+      <div class="irow"><div class="ilbl">В резервуар</div>
+        <select onchange="sections[${i}].res=this.value">
+          <option value="">— выбрать —</option>
+          ${reservoirs.map(r=>`<option value="${r.id}" ${s.res==r.id?'selected':''}>${r.name} (${FNAMES[r.fuel]})</option>`).join('')}
+        </select></div>
+    </div>`).join('');
+}
+
+function saveArrival(){
+  const driver=document.getElementById('arr-driver').value;
+  const plate=document.getElementById('arr-plate').value;
+  if(!driver&&!plate){alert('Укажите водителя или номер машины');return;}
+  arrivals.unshift({
+    id:Date.now(),
+    driver, car:document.getElementById('arr-car').value,
+    plate, dt:document.getElementById('arr-dt').value,
+    sections:JSON.parse(JSON.stringify(sections)), worker:cfg.worker
+  });
+  if(arrivals.length>100) arrivals.pop();
+  save();
+  document.getElementById('arr-driver').value='';
+  document.getElementById('arr-car').value='';
+  document.getElementById('arr-plate').value='';
+  sections=[{fuel:'92',vol:'',res:''}];
+  renderSections(); renderArrivals();
+  toast('✅ Приход сохранён');
+}
+
+function renderArrivals(){
+  const list=document.getElementById('arrivals-list');
+  if(!arrivals.length){list.innerHTML='<div class="empty">Приходов пока нет</div>';return;}
+  list.innerHTML=arrivals.slice(0,20).map(a=>`
+    <div class="hist-item">
+      <div class="hist-top">
+        <div><div class="hist-res">🚛 ${a.car||'Авто'} · ${a.plate||'—'}</div>
+          <div style="font-size:11px;color:var(--muted)">Водитель: ${a.driver||'—'}</div></div>
+        <div class="hist-meta">${a.dt}</div>
+      </div>
+      ${a.sections.map((s,i)=>`<div class="arr-badge">Секц.${i+1}: ${FNAMES[s.fuel]} ${s.vol?s.vol+' л':''} ${s.temp?s.temp+'°C':''} ${s.density?s.density+' кг/л':''} ${s.res?'→ '+getResName(s.res):''}</div>`).join('')}
+    </div>`).join('');
+}
+
+function getResName(id){ const r=reservoirs.find(x=>x.id==id); return r?r.name:'Рез.'+id; }
+
+// ===== HISTORY =====
+function renderHistory(){
+  const list=document.getElementById('hist-list');
+  if(!history.length){list.innerHTML='<div class="empty">История пуста</div>';return;}
+  const groups={};
+  history.forEach(h=>{if(!groups[h.date])groups[h.date]=[];groups[h.date].push(h);});
+  let html='';
+  Object.entries(groups).forEach(([date,items])=>{
+    html+=`<div class="sec-title">${date}</div>`;
+    items.forEach(h=>{
+      const prev=history.slice(history.indexOf(h)+1).find(p=>p.resId===h.resId);
+      let cons='';
+      if(prev){const d=prev.total-h.total;if(d>0)cons=`<div class="cons-badge">▼ расход: ${d} л</div>`;}
+      html+=`<div class="hist-item">
+        <div class="hist-top">
+          <div class="hist-res" style="color:${FCOL[h.fuel]}">${h.resName||'Рез.'} · ${FNAMES[h.fuel]}</div>
+          <div class="hist-meta">${h.time}${h.worker?'<br>'+h.worker:''}</div>
+        </div>
+        <div class="hgrid">
+          <div class="hgi"><div class="hgi-l">ЛИНЕЙКА</div><div class="hgi-v">${h.ruler} см</div></div>
+          <div class="hgi"><div class="hgi-l">ОБЪЁМ</div><div class="hgi-v" style="color:${FCOL[h.fuel]}">${h.total} л</div></div>
+          <div class="hgi"><div class="hgi-l">МЁРТВ.</div><div class="hgi-v" style="color:var(--danger)">${h.dead} л</div></div>
+        </div>${cons}</div>`;
+    });
+  });
+  list.innerHTML=html;
+}
+
+function clearHistory(){ if(confirm('Очистить историю?')){history=[];save();renderHistory();toast('🗑 Очищено');} }
+
+// ===== STATS =====
+function setPeriod(p,btn){
+  curPeriod=p;
+  document.querySelectorAll('.period-btns .btn-sm').forEach(b=>b.classList.remove('ok'));
+  if(btn) btn.classList.add('ok');
+  renderStats();
+}
+
+function renderStats(){
+  const now=new Date(), from=new Date(now);
+  if(curPeriod==='day') from.setDate(from.getDate()-1);
+  else if(curPeriod==='week') from.setDate(from.getDate()-7);
+  else from.setMonth(from.getMonth()-1);
+  const pl={day:'за день',week:'за неделю',month:'за месяц'};
+  const cons={};
+  reservoirs.forEach(res=>{
+    const rh=history.filter(h=>h.resId===res.id);
+    if(rh.length<2) return;
+    const inp=rh.filter(h=>{const pts=h.date.split('.');const d=new Date(pts[2],pts[1]-1,pts[0]);return d>=from;});
+    if(inp.length<2) return;
+    const d=inp[inp.length-1].total-inp[0].total;
+    if(d>0) cons[res.id]={val:d,fuel:res.fuel,name:res.name};
+  });
+  let html=`<div class="sec-title">РАСХОД ${pl[curPeriod].toUpperCase()}</div>`;
+  if(!Object.keys(cons).length){ html+='<div class="empty">Недостаточно данных</div>'; }
+  else{
+    html+='<div class="stats-grid">';
+    Object.values(cons).forEach(({val,fuel,name})=>{
+      html+=`<div class="stat-c"><div class="stat-l">${name}</div><div class="stat-v c${fuel==='dz'?'dz':fuel}">${val}</div><div style="font-size:10px;color:var(--muted);margin-top:2px">${FNAMES[fuel]}</div></div>`;
+    });
+    html+='</div>';
+    const tot={'92':0,'95':0,dz:0};
+    Object.values(cons).forEach(({val,fuel})=>tot[fuel]+=val);
+    html+='<div class="sec-title">ИТОГО ПО ТИПАМ</div><div class="stats-grid">';
+    Object.entries(tot).forEach(([f,v])=>{if(v>0)html+=`<div class="stat-c"><div class="stat-l">${FNAMES[f]}</div><div class="stat-v c${f==='dz'?'dz':f}">${v}</div><div style="font-size:10px;color:var(--muted);margin-top:2px">литров</div></div>`;});
+    html+='</div>';
+  }
+  document.getElementById('stats-body').innerHTML=html;
+}
+
+// ===== RESERVOIR SETTINGS =====
+function addReservoir(){
+  const newId=Date.now();
+  const num=reservoirs.length+1;
+  reservoirs.push({id:newId,name:'Рез. №'+num,fuel:'92',deadStock:200,coef:7.6,table:[]});
+  save(); renderResSettings(); renderResButtons();
+  toast('✅ Резервуар добавлен');
+}
+
+function delReservoir(id){
+  if(!confirm('Удалить резервуар? Данные замеров сохранятся в истории.')) return;
+  reservoirs=reservoirs.filter(r=>r.id!==id);
+  save(); renderResSettings(); renderResButtons();
+  toast('🗑 Резервуар удалён');
+}
+
+function renderResSettings(){
+  const list=document.getElementById('res-settings-list');
+  if(!reservoirs.length){list.innerHTML='<div class="empty">Нет резервуаров. Нажмите + ДОБАВИТЬ</div>';return;}
+  list.innerHTML=reservoirs.map(r=>`
+    <div class="res-cfg-card">
+      <div class="res-cfg-hdr">
+        <input type="text" value="${r.name}" style="flex:1;font-family:Oswald,sans-serif;font-size:16px;font-weight:700;background:transparent;border:none;border-bottom:1px solid var(--border);border-radius:0;padding:4px 0;width:auto"
+          onchange="updRes(${r.id},'name',this.value)">
+        <button class="btn-sm red" style="margin-left:8px" onclick="delReservoir(${r.id})">Удалить</button>
+      </div>
+      <div class="irow"><div class="ilbl">Тип топлива</div>
+        <select onchange="updRes(${r.id},'fuel',this.value)">
+          <option value="92" ${r.fuel==='92'?'selected':''}>АИ-92</option>
+          <option value="95" ${r.fuel==='95'?'selected':''}>АИ-95</option>
+          <option value="dz" ${r.fuel==='dz'?'selected':''}>ДТ</option>
+        </select></div>
+      <div class="irow"><div class="ilbl">Мёртвый ост.</div>
+        <input type="number" value="${r.deadStock}" min="0" onchange="updRes(${r.id},'deadStock',this.value)">
+        <div class="unit">л</div></div>
+      <div class="irow"><div class="ilbl">Коэф. л/мм</div>
+        <input type="number" value="${r.coef}" step="0.1" min="0" onchange="updRes(${r.id},'coef',this.value)"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+          <div style="font-size:10px;color:var(--muted);letter-spacing:1px">ТАБЛИЦА: ${r.table.length} строк</div>
+          <div style="display:flex;gap:5px">
+            <button class="btn-sm ok" onclick="importCSV(${r.id})">📂 CSV</button>
+            <button class="btn-sm" onclick="openModal(${r.id})">✏️ Редактировать</button>
+            <button class="btn-sm red" onclick="clearTbl(${r.id})">Очистить</button>
+          </div>
+        </div>
+    </div>`).join('');
+}
+
+// ===== MODAL TABLE EDITOR =====
+let modalResId = null;
+let modalRows = [];
+
+function openModal(id){
+  modalResId=id;
+  const r=reservoirs.find(x=>x.id===id);
+  modalRows=JSON.parse(JSON.stringify(r.table||[]));
+  document.getElementById('modal-title').textContent=r.name+' — ТАБЛИЦА';
+  document.getElementById('gen-max').value='';
+  renderModalRows();
+  document.getElementById('tbl-modal').classList.add('open');
+}
+
+function closeModal(){ document.getElementById('tbl-modal').classList.remove('open'); }
+
+function autoGenRows(){
+  const max=parseInt(document.getElementById('gen-max').value);
+  if(isNaN(max)||max<1||max>500){alert('Введите число от 1 до 500');return;}
+  if(modalRows.length>0 && !confirm('Заменить существующие строки?')) return;
+  modalRows=[];
+  for(let cm=0;cm<=max;cm++) modalRows.push({cm:String(cm),vol:'',coef:''});
+  renderModalRows();
+}
+
+function addModalRow(){ modalRows.push({cm:'',vol:'',coef:''}); renderModalRows(); }
+
+function delModalRow(i){ modalRows.splice(i,1); renderModalRows(); }
+
+function renderModalRows(){
+  const r=reservoirs.find(x=>x.id===modalResId);
+  document.getElementById('modal-rows').innerHTML = modalRows.length===0
+    ? '<div class="empty">Таблица пуста. Добавьте строки или используйте автогенерацию.</div>'
+    : modalRows.map((row,i)=>`
+      <div class="modal-trow">
+        ${row.cm!==''?`<div class="cm-val">${row.cm}</div>`:`<input type="number" value="${row.cm}" placeholder="см" onchange="modalRows[${i}].cm=this.value" style="flex:0.6">`}
+        <input type="number" value="${row.vol}" placeholder="л" class="${row.vol===''?'unfilled':''}" onchange="modalRows[${i}].vol=this.value;this.classList.toggle('unfilled',!this.value)">
+        <input type="number" value="${row.coef||''}" placeholder="${r?r.coef:7.6}" onchange="modalRows[${i}].coef=this.value">
+        <button class="del-btn" onclick="delModalRow(${i})">×</button>
+      </div>`).join('');
+}
+
+function saveModal(){
+  const unfilled=modalRows.filter(r=>r.cm!==''&&r.vol==='');
+  if(unfilled.length>0){
+    alert('Заполните объём (л) для всех строк!\nНезаполненных: '+unfilled.length);
+    renderModalRows(); return;
+  }
+  const r=reservoirs.find(x=>x.id===modalResId);
+  if(r){ r.table=JSON.parse(JSON.stringify(modalRows)); save(); renderResSettings(); }
+  closeModal();
+  toast('✅ Таблица сохранена ('+modalRows.length+' строк)');
+}
+
+function updRes(id,field,val){
+  const r=reservoirs.find(x=>x.id===id);
+  if(!r) return;
+  r[field]=(field==='name'||field==='fuel')?val:parseFloat(val);
+  save();
+  if(field==='fuel'||field==='name') renderResButtons();
+}
+
+function clearTbl(id){
+  if(!confirm('Очистить таблицу?')) return;
+  const r=reservoirs.find(x=>x.id===id);
+  if(r){r.table=[];save();renderResSettings();toast('🗑 Таблица очищена');}
+}
+
+function importCSV(id){
+  const inp=document.createElement('input');
+  inp.type='file'; inp.accept='.csv,.txt';
+  inp.onchange=e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      const lines=ev.target.result.split('\n').filter(l=>l.trim());
+      const rows=[];
+      lines.forEach(l=>{
+        const p=l.split(/[,;\t]/).map(x=>x.trim());
+        if(p.length>=2&&!isNaN(p[0])&&!isNaN(p[1])) rows.push({cm:p[0],vol:p[1],coef:p[2]||''});
+      });
+      if(rows.length){
+        const r=reservoirs.find(x=>x.id===id);
+        if(r){r.table=rows;save();renderResSettings();toast('✅ Загружено '+rows.length+' строк');}
+      } else alert('Формат: см, литры, коэф — через запятую или точку с запятой');
+    };
+    reader.readAsText(f);
+  };
+  inp.click();
+}
+
+// ===== PDF =====
+function exportPDF(){
+  if(!history.length){alert('История пуста');return;}
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF();
+  const today=new Date().toLocaleDateString('ru');
+  doc.setFont('helvetica','bold'); doc.setFontSize(14);
+  doc.text('OTCHET PO ZAMERAM REZERVUAROV', 105, 18, {align:'center'});
+  doc.setFontSize(9); doc.setFont('helvetica','normal');
+  if(cfg.station) doc.text('AZS: '+cfg.station, 14, 26);
+  if(cfg.worker) doc.text('Operator: '+cfg.worker, 70, 26);
+  doc.text('Data: '+today, 160, 26);
+  let y=36;
+  doc.setFont('helvetica','bold'); doc.setFontSize(10);
+  doc.text('TEKUSCHIE OSTATKI:', 14, y); y+=6;
+  reservoirs.forEach(res=>{
+    const last=history.find(h=>h.resId===res.id);
+    if(last){
+      doc.setFont('helvetica','normal'); doc.setFontSize(9);
+      doc.text(`${res.name} (${FNAMES[last.fuel]}): ${last.total} l  Mertv: ${last.dead} l  Linejka: ${last.ruler} sm  ${last.date} ${last.time}`, 14, y);
+      y+=5;
+    }
+  });
+  y+=3; doc.line(14,y,196,y); y+=6;
+  doc.setFont('helvetica','bold'); doc.setFontSize(10);
+  doc.text('ISTORIYA ZAMEROV:', 14, y); y+=6;
+  history.slice(0,50).forEach(h=>{
+    if(y>275){doc.addPage();y=20;}
+    doc.setFont('helvetica','normal'); doc.setFontSize(8);
+    doc.text(`${h.date} ${h.time}  ${h.resName||'?'}  ${FNAMES[h.fuel]}  ${h.ruler}sm -> ${h.total}l  ${h.worker||''}`, 14, y);
+    y+=5;
+  });
+  if(arrivals.length){
+    if(y>250){doc.addPage();y=20;}
+    y+=3; doc.line(14,y,196,y); y+=6;
+    doc.setFont('helvetica','bold'); doc.setFontSize(10);
+    doc.text('PRIKHODY TOPLIVA:', 14, y); y+=6;
+    arrivals.slice(0,15).forEach(a=>{
+      if(y>275){doc.addPage();y=20;}
+      doc.setFont('helvetica','normal'); doc.setFontSize(8);
+      doc.text(`${a.dt}  ${a.driver||'-'}  ${a.car||''} ${a.plate||''}`, 14, y); y+=5;
+      a.sections.forEach((s,i)=>{
+        if(y>275){doc.addPage();y=20;}
+        doc.text(`  Sekc.${i+1}: ${FNAMES[s.fuel]} ${s.vol||'?'}l -> ${getResName(s.res)}`, 14, y); y+=4;
+      });
+    });
+  }
+  doc.save('zamery_'+today.replace(/\./g,'_')+'.pdf');
+  toast('📄 PDF сохранён');
+}
+
+init();
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
